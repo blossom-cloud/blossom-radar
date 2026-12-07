@@ -8,6 +8,11 @@ server or a fallback.
 [Blossom Tools](https://blossom88.com/tools/blossom-radar/) ·
 [API and MCP](https://radar.blossom88.com/developers)
 
+<p>
+  <a href="https://blossom88.com/"><img src="https://blossom88.com/_docs/assets/images/logos/blossom.webp" alt="" width="24" height="24"> <strong>Blossom</strong></a><br>
+  Deploy apps in your own cloud. Blossom handles the servers.
+</p>
+
 ## Run locally
 
 You need Ruby 4.0, PostgreSQL, and an API token for at least one provider.
