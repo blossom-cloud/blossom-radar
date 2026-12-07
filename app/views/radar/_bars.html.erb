@@ -1,0 +1,58 @@
+<section class="size-table" aria-label="Server sizes in <%= region_label(@provider, @region) %>">
+  <table data-filter-table>
+    <thead>
+      <tr>
+        <%= sort_header("Server size", "size") %>
+        <th scope="col" class="c-cpu">vCPU</th>
+        <th scope="col" class="c-mem">Memory</th>
+        <%= sort_header("Price / mo", "price", numeric: true) %>
+        <th scope="col" class="c-now">Now</th>
+        <th scope="col" class="c-bar"><%= digitalocean? ? "API history" : "Supply" %> · <%= window_label(@window) %></th>
+        <%= sort_header(digitalocean? ? "API availability" : "Available", "availability", numeric: true) %>
+      </tr>
+      <tr class="filter-row">
+        <td class="c-name"><%= name_filter form: "filters" %></td>
+        <td class="c-cpu"><%= select_filter :cpu, cpu_choices, @cpu, label: "Minimum vCPU", form: "filters" %></td>
+        <td class="c-mem"><%= select_filter :memory, memory_choices, @memory, label: "Minimum memory", form: "filters" %></td>
+        <td class="c-price num"><%= select_filter :price, price_choices, @price, label: "Maximum price", form: "filters" %></td>
+        <td class="c-now"><%= select_filter :now, @now_options.map { |state| [state_label(state), state] }, @supply, label: "Supply now", form: "filters" %></td>
+        <td class="c-bar"><%= link_to "Clear filters", filter_path(**row_filters.transform_values { nil }), hidden: row_filters.compact_blank.empty?, data: {clear_filters: true, filters_active: true} %></td>
+        <td class="c-avail num"><%= select_filter :available, available_choices, @available, label: "Minimum availability", form: "filters" %></td>
+      </tr>
+    </thead>
+    <tbody>
+      <% @sizes.each do |name, _rows| %>
+        <% latest = @groups.fetch([name, @region]).last; timeline = @timelines.fetch([name, @region]); state = @states.fetch(name); pick = @picks[[name, @region]]; note = tracked_note(timeline.coverage, @window) %>
+        <%= tag.tr class: ("dim" if state == "not_offered"), hidden: !@matches.include?(name), data: row_data(name, latest, index: @size_order.fetch(name), state: state, timeline: timeline) do %>
+          <th scope="row" class="c-name">
+            <%= history_link name, @region %>
+            <% if pick %><span class="pick-chip" title="Blossom pick: <%= percent(pick[:availability]) %> available over 7 days, <%= percent(pick[:coverage]) %> covered">✿ Pick</span><% end %>
+            <% if latest.architecture == "arm" && @architectures.many? %><span class="arch-chip" data-arch-show="all"<%= " hidden" unless @architecture == "all" %>>Arm</span><% end %>
+            <span class="m-spec"><%= vcpus(latest) %> vCPU · <%= memory_gb(latest) %> GB</span>
+          </th>
+          <td class="c-cpu"><%= vcpus(latest) %></td>
+          <td class="c-mem"><%= memory_gb(latest) %> GB</td>
+          <td class="c-price num"><%= money(latest.monthly_price, latest.currency) %></td>
+          <td class="c-now"><span class="status <%= state %>"><i class="dot <%= state %>"></i><%= state_label(state) %></span></td>
+          <td class="c-bar"><%= render "timeline", timeline: timeline, label: "#{name} in #{@region}" %></td>
+          <td class="c-avail num"><strong><% if digitalocean? %><span class="visually-hidden">API-reported availability while observed: </span><% end %><%= percent(timeline.availability) %></strong><% if digitalocean? %><small class="api-history-label">API history</small><% end %><% if note %><small><%= note %></small><% end %></td>
+        <% end %>
+      <% end %>
+    </tbody>
+  </table>
+  <%= render "no_matches" %>
+  <div class="table-foot">
+    <div class="legend">
+      <span><i class="swatch available"></i><%= history_state_label("available") %></span>
+      <span><i class="swatch unavailable"></i><%= history_state_label("unavailable") %></span>
+      <span><i class="swatch not_offered"></i>Not offered</span>
+      <span><i class="swatch unknown"></i><%= digitalocean? ? state_label("unknown") : "Not tracked" %></span>
+    </div>
+    <% if @hidden.any? && !@show_not_offered %>
+      <%= per_architecture do |architecture| %>
+        <% not_offered = for_architecture(@not_offered, architecture); inactive = for_architecture(@inactive, architecture) %>
+        <% if not_offered.any? %>Not offered in <%= @region %>: <%= (not_offered.size <= 12) ? not_offered.join(", ") : pluralize(not_offered.size, "size") %><% end %><% if not_offered.any? && inactive.any? %> · <% end %><% if inactive.any? %><%= pluralize(inactive.size, "size") %> with no data in the <%= window_label(@window) %><% end %>
+      <% end %>
+    <% end %>
+  </div>
+</section>

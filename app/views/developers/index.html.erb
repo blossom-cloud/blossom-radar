@@ -1,0 +1,76 @@
+<% content_for :title, "API & MCP · Blossom Radar" %>
+<% content_for :description, "Connect an MCP client or query the Blossom Radar API for cloud Server availability, prices and supply history." %>
+<article class="prose developer-guide">
+  <h1>API &amp; MCP</h1>
+  <p class="lede">Bring cloud availability and pricing evidence into your agent, bot or application. Query Hetzner and DigitalOcean sizes, regions and supply history.</p>
+  <p>Public reads need no account or API key.</p>
+  <p><%= PublicEvidence::DESCRIPTION %></p>
+  <p class="guide-links"><%= link_to "OpenAPI schema", openapi_path %> <%= link_to "Agent guide ↗", developers_markdown_path %> <a href="#reading-results">Reading the results ↓</a></p>
+
+  <section aria-labelledby="connect-mcp">
+    <h2 id="connect-mcp">Connect an MCP client</h2>
+    <p>Add this server URL to your client's MCP connections. Select <strong>Streamable HTTP</strong> and <strong>no authentication</strong>.</p>
+    <pre><code><%= request.base_url %>/mcp</code></pre>
+    <p>Your assistant can discover and call the read-only tools below. Try asking:</p>
+    <ul>
+      <li>“Find available Hetzner sizes in Falkenstein with at least 4 vCPU and 8 GiB RAM.”</li>
+      <li>“Compare seven-day supply history for these sizes.”</li>
+      <li>“What are the Blossom picks in New York?”</li>
+    </ul>
+    <details><summary>For clients that use mcpServers JSON</summary><pre><code><%= JSON.pretty_generate({mcpServers: {radar: {type: "http", url: "#{request.base_url}/mcp"}}}) %></code></pre></details>
+  </section>
+
+  <section aria-labelledby="use-api">
+    <h2 id="use-api">Make an API request</h2>
+    <p>All public REST queries use <code>GET</code> and return JSON. Start with the region list, then search sizes by capacity, architecture, price or supply.</p>
+    <pre><code>curl '<%= request.base_url %>/api/v1/sizes?provider=hetzner&amp;region=fsn1&amp;min_vcpus=4&amp;min_memory_gb=8&amp;state=available'</code></pre>
+    <p>Responses include <code>generated_at</code>, <code>data</code> and evidence links. Lists and history intervals use <code>limit</code> (1–100, default 50) and <code>offset</code>. Continue with <code>pagination.next_offset</code> until it is <code>null</code>.</p>
+    <p>For price limits or price sorting, supply both <code>currency</code> and <code>price_basis</code> from the results. Invalid or unknown arguments return <code>400</code>; missing size history returns <code>404</code>.</p>
+  </section>
+
+  <section aria-labelledby="queries">
+    <h2 id="queries">Queries and tools</h2>
+    <p>The API and MCP tools return the same data. Open a query for its arguments; the <%= link_to "OpenAPI schema", openapi_path %> includes complete response fields.</p>
+    <% RadarInterface::OPERATIONS.each do |operation, spec| %>
+      <details class="query-reference">
+        <summary><%= spec[:title] %></summary>
+        <p><%= spec[:description] %></p>
+        <dl class="query-addresses"><dt>API</dt><dd><code>GET <%= spec[:path] %></code></dd><dt>MCP</dt><dd><code><%= operation %></code></dd></dl>
+        <% if spec[:properties].any? %>
+          <dl class="query-arguments">
+            <% spec[:properties].each do |name, schema| %>
+              <dt><code><%= name %></code> <span class="muted"><%= spec[:required].include?(name.to_s) ? "Required" : "Optional" %></span></dt>
+              <dd><%= schema[:description] %><% if schema[:enum] %> Values: <code><%= schema[:enum].join(", ") %></code>.<% end %><% if schema.key?(:default) %> Default: <code><%= schema[:default] %></code>.<% end %><% if schema[:maximum] %> Maximum: <%= schema[:maximum] %>.<% end %></dd>
+            <% end %>
+          </dl>
+        <% else %>
+          <p>No arguments.</p>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+
+  <section aria-labelledby="reading-results">
+    <h2 id="reading-results">Reading the results</h2>
+    <p>Availability describes the provider's reported ability to order a size in a region. It does not measure workload uptime or guarantee an allocation.</p>
+    <dl class="query-arguments">
+      <dt>Supply now</dt>
+      <dd>
+        <ul class="supply-legend" aria-label="Supply states">
+          <% RadarQueries::GUIDE.fetch(:states).each do |state, meaning| %>
+            <li>
+              <span class="status <%= state %>"><i class="swatch <%= state %>" aria-hidden="true"></i><%= AvailabilitySignal::LABELS.fetch(state.to_s) %></span>
+              <span><%= meaning %></span>
+            </li>
+          <% end %>
+        </ul>
+      </dd>
+      <dt>DigitalOcean</dt><dd><%= AvailabilitySignal::NOTES.fetch("digitalocean") %> Its percentages describe API listings, not measured provisioning success. API results identify this as <code>availability_basis: catalog_listing</code>; the state remains <code>unknown</code> when not confirmed.</dd>
+      <dt>Freshness</dt><dd>Check <code>observed_at</code> and <code>fresh</code>. A stale observation has unknown current supply; its last quoted price may also have changed.</dd>
+      <dt>Availability and coverage</dt><dd>Availability is the share of observed offered time that was available. Coverage tells you how much of the window was observed. Read them together; unknown gaps cannot establish supply.</dd>
+      <dt>Prices and units</dt><dd>Compare matching currencies and price bases. Hetzner gross quotes include quoted tax; DigitalOcean list prices may exclude account-specific charges. Memory uses GiB, prices are decimal strings and timestamps are UTC.</dd>
+      <dt id="blossom-picks">Blossom picks</dt><dd>Region-specific x86 recommendations with steady observed supply over seven days. A region may have no pick; the full catalog has the alternatives.</dd>
+    </dl>
+    <p>Use each result's <code>evidence_url</code> to inspect or share its history. <%= link_to "Browse Radar →", root_path %></p>
+  </section>
+</article>

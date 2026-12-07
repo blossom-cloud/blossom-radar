@@ -1,0 +1,9 @@
+<% if Rails.env.production? && request.host == "radar.blossom88.com" %>
+  <%= javascript_include_tag "analytics", defer: true %>
+  <script defer src="https://analytics.blossom88.com/script.js"
+    data-website-id="e067a467-5766-4408-9c16-370b6fe70b9e"
+    data-domains="radar.blossom88.com"
+    data-exclude-search="true"
+    data-exclude-hash="true"
+    data-before-send="radarAnalyticsBeforeSend"></script>
+<% end %>

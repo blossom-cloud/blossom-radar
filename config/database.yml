@@ -1,0 +1,20 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+  host: <%= ENV.fetch("DB_HOST", "/var/run/postgresql") %>
+  port: <%= ENV.fetch("DB_PORT", 5432) %>
+  username: <%= ENV.fetch("DB_USER", ENV.fetch("USER", "radar")) %>
+  password: <%= ENV["DB_PASSWORD"] %>
+
+development:
+  <<: *default
+  database: blossom_radar_development
+
+test:
+  <<: *default
+  database: blossom_radar_test
+
+production:
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>

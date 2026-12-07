@@ -1,0 +1,15 @@
+<% content_for :title, "#{@latest.server_type} in #{@latest.region} · Blossom Radar" %>
+<%= render layout: "live_results" do %>
+<%= link_to "← All Server sizes", root_path(provider: @provider, architecture: @latest.architecture, window: @window, view: @view, **row_filters, region: (@latest.region if @view == "bars")), class: "back" %>
+<p class="eyebrow"><%= provider_name(@provider) %> · <%= @latest.region %> · <%= @latest.architecture %></p><h1><%= @latest.server_type %></h1><p class="lede"><%= @latest.vcpus.to_i %> vCPU · <%= (@latest.memory_bytes.to_f / 1024**3).round(1) %> GB · <%= price(@latest) %></p>
+<% if @pick %><p><%= render "pick", pick: @pick %> <%= link_to "About picks →", developers_path(anchor: "blossom-picks") %></p><% end %>
+<%= render "availability_note" %>
+<p class="footnote"><%= PublicEvidence::DESCRIPTION %></p>
+<div class="stats"><div><span><%= current_availability_label %></span><strong class="status <%= @latest.current_state(now: @now) %>"><%= state_label(@latest.current_state(now: @now)) %></strong></div><div><span><%= digitalocean? ? "API-reported availability" : "Available while observed" %></span><strong><%= percent(@timeline.availability) %></strong></div><div><span>Window observed</span><strong><%= percent(@timeline.coverage) %></strong></div><div><span>Last observation</span><strong class="date"><%= local_time_tag(@latest.last_seen_at) %></strong></div></div>
+<section><div class="section-heading"><h2><%= availability_history_label %></h2><nav class="windows"><% Timeline::WINDOWS.each_key do |window| %><%= link_to window, history_path(provider: @provider, region: @latest.region, server_type: @latest.server_type, window: window, view: @view, **row_filters), aria: {current: (@window == window ? "page" : nil)} %><% end %></nav></div>
+<%= render "timeline", timeline: @timeline, label: "#{@latest.server_type} in #{@latest.region}" %>
+<div class="axis"><%= local_time_tag(@now - Timeline::WINDOWS.fetch(@window)) %><span>Now · <span data-time-zone>UTC</span></span></div>
+<div class="legend"><% Observation::STATES.each do |state| %><span><i class="dot <%= state %>"></i><%= history_state_label(state) %></span><% end %></div>
+<details><summary>Observation intervals</summary><div class="table-scroll"><table><thead><tr><th>From</th><th>Until</th><th>Supply</th></tr></thead><tbody><% @timeline.segments.reverse.each do |segment| %><tr><td><%= local_time_tag(segment[:start]) %></td><td><%= local_time_tag(segment[:finish]) %></td><td><%= history_state_label(segment[:state]) %></td></tr><% end %></tbody></table></div></details></section>
+<p class="footnote">Gaps are unknown and excluded from the availability percentage. This measures reported supply, not Server uptime. <%= link_to "Reading the results →", developers_path(anchor: "reading-results") %></p>
+<% end %>

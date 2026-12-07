@@ -1,0 +1,6 @@
+<div class="timeline" role="group" aria-label="<%= label %>: <%= @window %> history, <%= percent(timeline.availability) %> available during observed time, <%= percent(timeline.coverage) %> observed. Each period shows its duration within this window.">
+  <% timeline.segments.each do |segment| %>
+    <% duration = period_duration(segment); description = "#{history_state_label(segment[:state])} for #{duration}"; range = "#{segment[:start].utc.strftime("%b %-d, %H:%M")} – #{segment[:finish].utc.strftime("%b %-d, %H:%M")} UTC" %>
+    <button type="button" data-local-range data-start="<%= segment[:start].iso8601 %>" data-finish="<%= segment[:finish].iso8601 %>" data-label="<%= history_state_label(segment[:state]) %>" data-duration="<%= duration %>" class="<%= segment[:state] %>" style="width:<%= segment[:percent] %>%" aria-label="<%= description %>: <%= range %>" title="<%= description %>: <%= range %>"></button>
+  <% end %>
+</div>

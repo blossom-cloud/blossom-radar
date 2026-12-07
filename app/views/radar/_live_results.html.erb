@@ -1,0 +1,7 @@
+<%= tag.div id: "radar-results", tabindex: -1, data: {
+  provider: @provider,
+  observed_at: @source&.last_success_at&.iso8601,
+  refresh_in: (@refresh_at && ((@refresh_at - @now) * 1000).ceil)
+} do %>
+  <%= yield %>
+<% end %>

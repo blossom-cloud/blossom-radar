@@ -1,0 +1,12 @@
+<div class="empty" data-empty<%= " hidden" if @matches.any? %>>
+  <div data-empty-kind="picks"<%= " hidden" unless @picks_only %>>
+    <h3>No Blossom picks match this selection yet</h3>
+    <p>No recommendation is available for this selection. Try another region or explore all Server sizes.</p>
+    <%= link_to "Show all Server sizes", filter_path(**row_filters.transform_values { nil }), data: {clear_filters: true} %>
+  </div>
+  <div data-empty-kind="filters"<%= " hidden" if @picks_only %>>
+    <h3>No Server sizes match these filters</h3>
+    <p>Try another region or architecture, or loosen a filter.</p>
+    <%= link_to "Clear filters", filter_path(**row_filters.transform_values { nil }), data: {clear_filters: true} %>
+  </div>
+</div>

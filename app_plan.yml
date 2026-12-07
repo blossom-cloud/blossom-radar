@@ -1,0 +1,21 @@
+# Derived from this repository. Check the Service command before planning.
+app_plan:
+  app_name: blossom-radar
+  environment_name: production
+  repository_type: public
+  clone_url: https://github.com/blossom-cloud/blossom-radar
+  services:
+    - name: web
+      command: bundle exec rails server -b 0.0.0.0 -p 3000
+      port: 3000
+      publicly_exposed: true
+      # A Volume keeps files across deploys and makes this a Persistent Service.
+      # storage:
+      #   size_gib: 10
+      #   mount_path: /workspace/storage
+    - name: collector
+      command: bundle exec ruby bin/collect
+      publicly_exposed: false
+  # Uses the Account default Location unless a saved Location is specified.
+  # Cloud account Location: blossom_byoc|<cloud provider id>|<region>.
+  # location_id: location-xxx

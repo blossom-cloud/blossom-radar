@@ -1,0 +1,14 @@
+#!/usr/bin/env ruby
+require_relative "../config/environment"
+stop = false
+Signal.trap("TERM") { stop = true }
+Signal.trap("INT") { stop = true }
+until stop
+  began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  Collector.collect_all
+  interval = Collector.polling_interval
+  until stop || Process.clock_gettime(Process::CLOCK_MONOTONIC) - began >= interval
+    AvailabilityDelivery.deliver_pending
+    sleep 1
+  end
+end

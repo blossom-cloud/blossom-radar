@@ -1,0 +1,5 @@
+deploy_hooks:
+  release_phase:
+    enabled: true
+    command: bundle exec rails db:prepare
+    timeout_seconds: 900

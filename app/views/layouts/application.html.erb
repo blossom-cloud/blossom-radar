@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <title><%= content_for?(:title) ? yield(:title) : "Blossom Radar · Cloud availability and pricing" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="<%= content_for?(:description) ? yield(:description) : "Compare Hetzner and DigitalOcean Server availability, prices and observed history. A project by Blossom." %>">
+    <%= csrf_meta_tags %>
+    <link rel="icon" href="/blossom.svg" type="image/svg+xml">
+    <link rel="describedby" href="/llms.txt" type="text/plain">
+    <link rel="service-desc" href="/openapi.json" type="application/vnd.oai.openapi+json">
+    <%= stylesheet_link_tag "application" %>
+    <%= javascript_include_tag "radar", defer: true %>
+    <%= render "layouts/analytics" %>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <header><a class="brand" href="/" aria-label="Blossom Radar home"><img class="mark" src="/blossom.svg" width="32" height="32" alt=""> Blossom <strong>Radar</strong></a><nav aria-label="Main"><%= link_to "API & MCP", developers_path %><button type="button" id="theme" aria-label="Switch color theme">Light mode</button></nav></header>
+    <main id="main"><%= yield %></main>
+    <footer><span>A project by <a href="https://blossom88.com">Blossom ↗</a></span><span>Cloud availability and pricing · Times in <span data-time-zone-name>UTC</span></span></footer>
+  </body>
+</html>

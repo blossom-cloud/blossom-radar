@@ -1,0 +1,49 @@
+<div class="heat-scroll" tabindex="0" role="region" aria-label="<%= digitalocean? ? "API-reported Server availability by region" : "Server availability by region" %>">
+  <table class="heat<%= " picks-only" if @picks_only %>" data-filter-table>
+    <thead>
+      <tr>
+        <th scope="col">Server size</th>
+        <% @regions.each do |region| %>
+          <th scope="col"><%= region_city(@provider, region) || region %><small><%= region %></small></th>
+        <% end %>
+      </tr>
+    </thead>
+    <tbody>
+      <% @sizes.each do |name, rows| %>
+        <% sample = rows.last
+           cells = @regions.to_h { |region| [region, @groups[[name, region]]&.last] }
+           offered = cells.values.compact.select { |row| row.monthly_price && row.current_state(now: @now) != "not_offered" }
+           floor = offered.min_by(&:monthly_price) %>
+        <%= tag.tr hidden: !@matches.include?(name), data: row_data(name, sample) do %>
+          <th scope="row"><%= name %><small><span data-arch-show="all"<%= " hidden" unless @architecture == "all" %>><%= architecture_label(sample.architecture) %> · </span><%= vcpus(sample) %> vCPU · <%= memory_gb(sample) %> GB</small></th>
+          <% @regions.each do |region| %>
+            <% if (latest = cells[region]) %>
+              <% state = latest.current_state(now: @now); timeline = @timelines.fetch([name, region]); pick = @picks[[name, region]] %>
+              <td class="<%= heat_class(timeline, state) %><%= " pick" if pick %>">
+                <%= link_to history_path(history_link_params(name, region)), class: "cell", data: {carry: RadarHelper::ROW_FILTERS} do %>
+                  <% if state == "not_offered" %>
+                    <span class="cell-label">Not offered</span>
+                  <% else %>
+                    <strong><i class="dot <%= state %>" title="<%= state_label(state) %> now"></i><span class="visually-hidden"><%= state_label(state) %> now, </span><%= percent(timeline.availability) %></strong>
+                    <small><%= money(latest.monthly_price, latest.currency) %><% if floor && latest.monthly_price && latest.currency == floor.currency && latest.monthly_price - floor.monthly_price >= 0.005 %> <span class="premium">+<%= money(latest.monthly_price - floor.monthly_price, latest.currency) %></span><% end %></small>
+                  <% end %>
+                  <% if pick %><span class="pick-mark" title="Blossom pick">✿<span class="visually-hidden"> Blossom pick</span></span><% end %>
+                <% end %>
+              </td>
+            <% else %>
+              <td class="empty-cell"><span title="No observations">·</span><span class="visually-hidden">No observations</span></td>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </tbody>
+  </table>
+  <%= render "no_matches" %>
+</div>
+<div class="legend heat-legend">
+  <span><i class="swatch good"></i>≥ 99% <%= digitalocean? ? "API available" : "available" %></span>
+  <span><i class="swatch fair"></i>90–99%</span>
+  <span><i class="swatch poor"></i>&lt; 90%</span>
+  <span><i class="swatch not-offered"></i>Not offered</span>
+  <span>Dot: <%= digitalocean? ? "reported availability" : "supply now" %> · ✿ Blossom pick · +<%= digitalocean? ? "$" : "€" %> regional premium</span>
+</div>

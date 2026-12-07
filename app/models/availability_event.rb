@@ -1,0 +1,2 @@
+class AvailabilityEvent < ApplicationRecord
+end

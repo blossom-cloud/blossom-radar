@@ -1,0 +1,13 @@
+#!/usr/bin/env ruby
+Dir.chdir(File.expand_path("..", __dir__))
+ENV["RAILS_ENV"] ||= "development"
+
+case ARGV.first
+when "collector"
+  ARGV.shift
+  abort "Usage: bin/dev [web|collector]" unless ARGV.empty?
+  exec "./bin/collect"
+else
+  ARGV.shift if ARGV.first == "web"
+  exec "./bin/rails", "server", "-b", "127.0.0.1", "-p", ENV.fetch("PORT", "3048"), *ARGV
+end

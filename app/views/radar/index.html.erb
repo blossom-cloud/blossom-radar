@@ -1,0 +1,111 @@
+<%= render layout: "live_results" do %>
+<section class="page-head">
+  <div>
+    <h1><%= provider_name(@provider) %> · <%= (@view == "bars" && @region) ? region_label(@provider, @region) : "All regions" %><% if @architectures.any? %> · <%= per_architecture { |architecture| architecture_label(architecture) } %><% end %></h1>
+    <p class="muted"><%= digitalocean? ? "Server sizes, prices and API-reported availability." : "Which Server sizes you can actually get, and how reliably." %></p>
+  </div>
+  <p class="summary">
+    <% if @offered_count %>
+      <span><b data-count="offered"><%= @offered_count %></b> <span data-noun><%= "size".pluralize(@offered_count) %></span> <%= digitalocean? ? "confirmed" : "offered" %></span>
+      <span><b data-count="available"><%= @available_count %></b> <%= digitalocean? ? "reported available" : "available now" %></span>
+    <% elsif @view == "compare" && @sizes.any? %>
+      <span><b data-count="sizes"><%= @matches.size %></b> <span data-noun><%= "size".pluralize(@matches.size) %></span></span>
+      <span><b><%= @regions.size %></b> <%= "region".pluralize(@regions.size) %></span>
+    <% end %>
+    <span><% if @source&.last_success_at %>Checked <%= local_time_tag(@source.last_success_at) %><% else %>Awaiting first collection<% end %></span>
+  </p>
+</section>
+<p class="footnote"><%= PublicEvidence::DESCRIPTION %></p>
+<%= render "availability_note" %>
+<% if @source&.last_success_at && @source.last_success_at < @now - Observation::FRESHNESS_WINDOW %><p class="notice">Current availability data is out of date. History remains available.</p><% end %>
+
+<% if @tiers&.any? { |tier| tier.pick || tier.cheapest || tier.arm } %>
+  <section class="picks" aria-label="Blossom picks in <%= @region %>">
+    <% @tiers.each do |tier| %>
+      <article class="pick-card<%= " no-pick" unless tier.pick %>">
+        <div class="pick-tier"><span>x86 · <%= tier.vcpus %> vCPU · <%= tier.memory_gb %> GB</span><% if tier.pick %><span class="flower">✿ Blossom pick</span><% end %></div>
+        <% if tier.pick %>
+          <div class="pick-main">
+            <%= history_link tier.pick.server_type, @region %>
+            <span class="pick-price"><%= money(tier.pick.monthly_price, tier.pick.currency) %><small> /mo</small></span>
+          </div>
+          <p class="status available"><i class="dot available"></i><%= digitalocean? ? "Reported available" : "Available now" %> · <%= percent(tier.pick_evidence[:availability]) %> over 7 days</p>
+        <% else %>
+          <div class="pick-main"><span class="no-pick-label">No pick yet</span></div>
+          <p class="muted">No pick is available here yet. <%= link_to "Why?", developers_path(anchor: "blossom-picks") %></p>
+        <% end %>
+        <% if tier.cheapest %>
+          <p class="pick-alt">Cheapest is <%= history_link tier.cheapest.row.server_type, @region %> at <%= money(tier.cheapest.row.monthly_price, tier.cheapest.row.currency) %>: available <em class="tone-<%= availability_tone(tier.cheapest.availability) %>"><%= percent(tier.cheapest.availability) %></em> of the last 7 days<%= " (#{tracked_note(tier.cheapest.coverage, "7d")})" if tracked_note(tier.cheapest.coverage, "7d") %></p>
+        <% elsif tier.pick %>
+          <p class="pick-alt">Also the cheapest x86 option here</p>
+        <% end %>
+        <% if tier.arm %>
+          <p class="pick-alt" data-arch-show="arm all"<%= " hidden" if @architecture == "x86" %>>Arm option is <%= history_link tier.arm.row.server_type, @region %> at <%= money(tier.arm.row.monthly_price, tier.arm.row.currency) %>: available <em class="tone-<%= availability_tone(tier.arm.availability) %>"><%= percent(tier.arm.availability) %></em> of the last 7 days<%= " (#{tracked_note(tier.arm.coverage, "7d")})" if tracked_note(tier.arm.coverage, "7d") %></p>
+        <% end %>
+      </article>
+    <% end %>
+  </section>
+<% end %>
+
+<div class="toolbar">
+  <nav class="seg" aria-label="View">
+    <%= link_to "Server sizes", filter_path(view: "bars"), aria: {current: (@view == "bars" ? "page" : nil)}, data: {carry: RadarHelper::SORTED_FILTERS} %>
+    <%= link_to "Compare regions", filter_path(view: "compare", region: nil, sort: nil, dir: nil, not_offered: nil), aria: {current: (@view == "compare" ? "page" : nil)}, data: {carry: RadarHelper::PAGE_FILTERS} %>
+  </nav>
+  <nav class="seg" aria-label="Provider">
+    <% [["Hetzner", "hetzner"], ["DigitalOcean", "digitalocean"]].each do |label, provider| %>
+      <%= link_to label, root_path({provider: provider, view: @view, window: @window}.compact_blank), aria: {current: (@provider == provider ? "page" : nil)} %>
+    <% end %>
+  </nav>
+  <% if @architectures.many? %>
+    <nav class="seg" aria-label="Architecture" data-architectures data-default="<%= @architectures.first %>">
+      <% architecture_options.each do |architecture| %>
+        <%= link_to((architecture == "all") ? "All" : architecture_label(architecture), filter_path(architecture: architecture), aria: {current: (@architecture == architecture ? "page" : nil)}, data: {architecture: architecture, carry: "#{RadarHelper::ROW_FILTERS} sort dir"}) %>
+      <% end %>
+    </nav>
+  <% end %>
+  <nav class="seg" aria-label="History window">
+    <% Timeline::WINDOWS.each_key do |window| %>
+      <%= link_to window, filter_path(window: window), aria: {current: (@window == window ? "page" : nil)}, data: {carry: RadarHelper::SORTED_FILTERS} %>
+    <% end %>
+  </nav>
+  <form method="get" id="filters" class="filters" aria-label="Filter Server sizes" aria-describedby="filter-help">
+    <% {view: @view, provider: @provider, architecture: @architecture, window: @window, sort: (@sort unless @sort == "size"), dir: (@dir unless @dir == "asc")}.compact_blank.each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
+    <label><span class="visually-hidden">Region</span><select name="region"><%= options_for_select(((@view == "bars") ? [] : [["All regions", ""]]) + @region_options.map { |r| [region_label(@provider, r), r] }, @region) %></select></label>
+    <% if @view == "compare" && @sizes.any? %>
+      <%= name_filter %>
+      <%= select_filter :cpu, cpu_choices(unit: "vCPU"), @cpu, label: "Minimum vCPU", any: "Any vCPU" %>
+      <%= select_filter :memory, memory_choices, @memory, label: "Minimum memory", any: "Any memory" %>
+    <% end %>
+    <% if @view == "bars" && @hidden.present? %>
+      <% counted = architecture_options.select { |architecture| for_architecture(@hidden, architecture).any? } %>
+      <label class="check" data-arch-show="<%= counted.join(" ") %>"<%= " hidden" unless counted.include?(@architecture) %>><%= check_box_tag :not_offered, "1", @show_not_offered %>
+        <%= per_architecture do |architecture| %><% if counted.include?(architecture) %><%= digitalocean? ? "Include unconfirmed" : (for_architecture(@inactive, architecture).empty? ? "Show not offered" : "Show inactive") %> (<%= for_architecture(@hidden, architecture).size %>)<% end %><% end %>
+      </label>
+    <% end %>
+    <label class="check"><%= check_box_tag :picks, "1", @picks_only %> Picks only</label>
+    <button type="submit">Apply</button>
+    <p id="filter-help" class="visually-hidden" hidden>The table updates as you filter. Changing the region loads its Server sizes.</p>
+  </form>
+</div>
+
+<p class="picks-explainer" data-picks-show<%= " hidden" unless @picks_only %>>Region-specific x86 picks with steady observed supply over the last seven days. <%= link_to "About picks →", developers_path(anchor: "blossom-picks") %></p>
+
+<% if @sizes.empty? %>
+  <div class="empty">
+    <% if @hidden.present? %>
+      <h3><%= digitalocean? ? "No confirmed listings for this selection" : "No size in this region is offered right now" %></h3>
+      <p><%= link_to(digitalocean? ? "Include unconfirmed sizes" : "Show inactive sizes", filter_path(not_offered: "1")) %></p>
+    <% else %>
+      <h3>No observations for this selection yet</h3><p>Try another region. <%= digitalocean? ? "Missing evidence is shown as Not confirmed." : "Missing evidence is shown as unknown." %></p>
+    <% end %>
+  </div>
+<% elsif @view == "bars" %>
+  <%= render "bars" %>
+<% else %>
+  <%= render "compare" %>
+<% end %>
+<p class="footnote">Provider-reported supply. Availability does not guarantee allocation. Prices are provider list prices in the displayed currency; Hetzner includes the provider’s quoted tax. <%= link_to "Reading the results →", developers_path(anchor: "reading-results") %></p>
+<% end %>
